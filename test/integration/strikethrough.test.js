@@ -1,4 +1,4 @@
-const { describe, beforeEach, afterEach, it } = require("node:test");
+const { describe, beforeEach, it } = require("node:test");
 const assert = require("node:assert/strict");
 const inspection = require.resolve("../../spec/helpers/strikethrough-inspection");
 
@@ -159,13 +159,9 @@ describe("GFM single and double strikethrough boundaries", () => {
   let editor;
   const snapshot = (target = editor) => target.analyzeSyntax(inspection, "snapshot");
 
-  beforeEach(async () => {
-    await lumine.packages.activatePackage("language-gfm");
-    editor = await lumine.workspace.open();
-    editor.setGrammar(lumine.grammars.grammarForScopeName("source.gfm"));
+  beforeEach(async (t) => {
+    editor = await globalThis.grammarFixtures.open(t, "language-gfm", "source.gfm");
   });
-
-  afterEach(() => editor?.destroy());
 
   for (const { name, source, spans } of cases) {
     it(`keeps exact nodes, delimiter widths and scopes for ${name}`, async () => {

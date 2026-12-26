@@ -1,4 +1,4 @@
-const { describe, beforeEach, afterEach, it } = require("node:test");
+const { describe, beforeEach, it } = require("node:test");
 const assert = require("node:assert/strict");
 describe("GitHub Flavored Markdown tree-sitter grammar", () => {
   let editor;
@@ -22,13 +22,9 @@ describe("GitHub Flavored Markdown tree-sitter grammar", () => {
     await editor.whenGrammarSettled();
   };
 
-  beforeEach(async () => {
-    await lumine.packages.activatePackage("language-gfm");
-    editor = await lumine.workspace.open();
-    editor.setGrammar(lumine.grammars.grammarForScopeName("source.gfm"));
+  beforeEach(async (t) => {
+    editor = await globalThis.grammarFixtures.open(t, "language-gfm", "source.gfm");
   });
-
-  afterEach(() => editor?.destroy());
 
   it("keeps intraword underscores literal across scientific notation", async () => {
     const text = "Teraz jest poprawne Φ_2. Współczynnik λ_4 przyjęty na korzyść bezpieczną.";
