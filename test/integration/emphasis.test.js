@@ -1,4 +1,6 @@
-const inspection = require.resolve("./helpers/syntax-inspection");
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
+const inspection = require.resolve("../../spec/helpers/syntax-inspection");
 
 // Offsets are UTF-16 buffer indices. Each expected span includes its delimiters;
 // the per-character expectations also distinguish punctuation from literal runs.
@@ -152,8 +154,8 @@ describe("GFM emphasis and strong emphasis boundaries", () => {
   for (const { name, source, spans } of cases) {
     it(`keeps exact node ranges and scopes for ${name}`, async () => {
       editor.setText(source);
-      expect(await editor.whenGrammarSettled()).toBe(true);
-      expect(await snapshot()).toEqual(expectedSnapshot(source, spans));
+      assert.equal(await editor.whenGrammarSettled(), true);
+      assert.deepEqual(await snapshot(), expectedSnapshot(source, spans));
     });
   }
 
@@ -194,35 +196,35 @@ describe("GFM emphasis and strong emphasis boundaries", () => {
     it(`updates exact scopes and restores them on undo for ${change.initial.name}`, async () => {
       const { initial, start, end, text, source, spans } = change;
       editor.setText(initial.source);
-      expect(await editor.whenGrammarSettled()).toBe(true);
+      assert.equal(await editor.whenGrammarSettled(), true);
       const before = expectedSnapshot(initial.source, initial.spans);
-      expect(await snapshot()).toEqual(before);
+      assert.deepEqual(await snapshot(), before);
       const buffer = editor.getBuffer();
       buffer.clearUndoStack();
       buffer.setTextInRange([pointAt(initial.source, start), pointAt(initial.source, end)], text);
-      expect(await editor.whenGrammarSettled()).toBe(true);
-      expect(editor.getText()).toBe(source);
+      assert.equal(await editor.whenGrammarSettled(), true);
+      assert.equal(editor.getText(), source);
       const after = expectedSnapshot(source, spans);
-      expect(await snapshot()).toEqual(after);
+      assert.deepEqual(await snapshot(), after);
 
       const fresh = await lumine.workspace.open();
       try {
         fresh.setGrammar(editor.getGrammar());
         fresh.setText(source);
-        expect(await fresh.whenGrammarSettled()).toBe(true);
-        expect(await snapshot()).toEqual(await snapshot(fresh));
+        assert.equal(await fresh.whenGrammarSettled(), true);
+        assert.deepEqual(await snapshot(), await snapshot(fresh));
       } finally {
         fresh.destroy();
       }
 
       editor.undo();
-      expect(await editor.whenGrammarSettled()).toBe(true);
-      expect(editor.getText()).toBe(initial.source);
-      expect(await snapshot()).toEqual(before);
+      assert.equal(await editor.whenGrammarSettled(), true);
+      assert.equal(editor.getText(), initial.source);
+      assert.deepEqual(await snapshot(), before);
       editor.redo();
-      expect(await editor.whenGrammarSettled()).toBe(true);
-      expect(editor.getText()).toBe(source);
-      expect(await snapshot()).toEqual(after);
+      assert.equal(await editor.whenGrammarSettled(), true);
+      assert.equal(editor.getText(), source);
+      assert.deepEqual(await snapshot(), after);
     });
   }
 });

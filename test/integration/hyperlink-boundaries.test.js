@@ -1,3 +1,5 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const { Range } = require("lumine");
 
 describe("Markdown link boundaries", () => {
@@ -20,7 +22,7 @@ describe("Markdown link boundaries", () => {
   function rangeFor(text) {
     const source = editor.getText();
     const index = source.indexOf(text);
-    expect(index).toBeGreaterThanOrEqual(0);
+    assert.ok(index >= 0);
     const buffer = editor.getBuffer();
     return new Range(
       buffer.positionForCharacterIndex(index),
@@ -36,14 +38,16 @@ describe("Markdown link boundaries", () => {
         .positionForCharacterIndex(
           editor.getBuffer().characterIndexForPosition(range.start) + index,
         );
-      expect(
+      assert.deepEqual(
         await editor.bufferRangeForScopeAtPosition(".markup.underline.link", position),
-      ).toEqual(range);
+        range,
+      );
     }
     if (range.end.isLessThan(editor.getBuffer().getEndPosition()))
-      expect(
+      assert.equal(
         await editor.bufferRangeForScopeAtPosition(".markup.underline.link", range.end),
-      ).toBeUndefined();
+        undefined,
+      );
   }
 
   for (const [name, source, destination] of [
@@ -87,9 +91,10 @@ describe("Markdown link boundaries", () => {
       "https://image-label.example",
       "https://image-title.example",
     ])
-      expect(
+      assert.equal(
         await editor.bufferRangeForScopeAtPosition(".markup.underline.link", rangeFor(text).start),
-      ).toBeUndefined();
+        undefined,
+      );
     await expectLink(destination);
   });
 

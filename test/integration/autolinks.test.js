@@ -1,6 +1,9 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
+const { isDeepStrictEqual } = require("node:util");
 const { Range } = require("lumine");
-const inspection = require.resolve("./helpers/autolink-inspection");
-const syntaxInspection = require.resolve("./helpers/syntax-inspection");
+const inspection = require.resolve("../../spec/helpers/autolink-inspection");
+const syntaxInspection = require.resolve("../../spec/helpers/syntax-inspection");
 
 describe("Native GFM bare autolinks", () => {
   let editor;
@@ -19,12 +22,12 @@ describe("Native GFM bare autolinks", () => {
 
   async function setText(source) {
     editor.setText(source);
-    expect(await editor.whenGrammarSettled()).toBe(true);
+    assert.equal(await editor.whenGrammarSettled(), true);
   }
 
   function rangeFor(text) {
     const index = editor.getText().indexOf(text);
-    expect(index).toBeGreaterThanOrEqual(0);
+    assert.ok(index >= 0);
     const buffer = editor.getBuffer();
     return new Range(
       buffer.positionForCharacterIndex(index),
@@ -38,30 +41,35 @@ describe("Native GFM bare autolinks", () => {
     const start = buffer.characterIndexForPosition(range.start);
     for (let index = 0; index < text.length; index++) {
       const position = buffer.positionForCharacterIndex(start + index);
-      expect(
+      assert.deepEqual(
         await editor.bufferRangeForScopeAtPosition(".markup.underline.link", position),
-      ).toEqual(range);
-      expect(await scopesAt(position)).toContain("markup.underline.link.gfm");
+        range,
+      );
+      assert.ok((await scopesAt(position)).includes("markup.underline.link.gfm"));
     }
     if (range.end.isLessThan(buffer.getEndPosition()))
-      expect(await scopesAt(range.end)).not.toContain("markup.underline.link.gfm");
+      assert.ok(!(await scopesAt(range.end)).includes("markup.underline.link.gfm"));
     return range;
   }
 
   async function expectNativeLink(type, text) {
     const range = await expectLink(text);
     const syntax = await snapshot();
-    expect(syntax.hasError).toBe(false);
-    expect(syntax.bare).toContain({
+    assert.equal(syntax.hasError, false);
+    const expected = {
       type,
       text,
       start: range.start.toArray(),
       end: range.end.toArray(),
-    });
+    };
+    assert.ok(
+      syntax.bare.some((node) => isDeepStrictEqual(node, expected)),
+      text,
+    );
     // The native capture owns every character. The prose annotation grammar
     // must not produce a competing or differently trimmed range over it.
     for (const annotation of syntax.annotationRanges)
-      expect(new Range(...annotation).intersectsWith(range, true)).toBe(false);
+      assert.equal(new Range(...annotation).intersectsWith(range, true), false);
     return syntax;
   }
 
@@ -112,15 +120,18 @@ describe("Native GFM bare autolinks", () => {
   it("preserves existing angle-autolink delimiter boundaries", async () => {
     await setText("<https://example.com/path> <local@example.com>");
     const syntax = await snapshot();
-    expect(syntax.hasError).toBe(false);
-    expect(syntax.bare).toEqual([]);
-    expect(syntax.angle.map(({ type }) => type)).toEqual(["uri_autolink", "email_autolink"]);
+    assert.equal(syntax.hasError, false);
+    assert.deepEqual(syntax.bare, []);
+    assert.deepEqual(
+      syntax.angle.map(({ type }) => type),
+      ["uri_autolink", "email_autolink"],
+    );
     await expectLink("https://example.com/path");
     await expectLink("local@example.com");
     const source = editor.getText();
     for (let column = 0; column < source.length; column++) {
       if (source[column] === "<" || source[column] === ">")
-        expect(await scopesAt([0, column])).not.toContain("markup.underline.link.gfm");
+        assert.ok(!(await scopesAt([0, column])).includes("markup.underline.link.gfm"));
     }
   });
 
@@ -128,13 +139,16 @@ describe("Native GFM bare autolinks", () => {
     const url = "https://code.example/p*literal*";
     await setText(`A \`"${url}"\` span.`);
     const syntax = await snapshot();
-    expect(syntax.hasError).toBe(false);
-    expect(syntax.bare).toEqual([]);
-    expect(syntax.atoms.some(({ type }) => type === "code_span")).toBe(true);
+    assert.equal(syntax.hasError, false);
+    assert.deepEqual(syntax.bare, []);
+    assert.equal(
+      syntax.atoms.some(({ type }) => type === "code_span"),
+      true,
+    );
     const position = rangeFor(url).start;
-    expect(await scopesAt(position)).toContain("markup.raw.inline.gfm");
-    expect(await scopesAt(position)).not.toContain("markup.underline.link.gfm");
-    expect(await scopesAt(position)).not.toContain("markup.italic.gfm");
+    assert.ok((await scopesAt(position)).includes("markup.raw.inline.gfm"));
+    assert.ok(!(await scopesAt(position)).includes("markup.underline.link.gfm"));
+    assert.ok(!(await scopesAt(position)).includes("markup.italic.gfm"));
   });
 
   it("keeps a quoted HTML attribute under its HTML parser owner", async () => {
@@ -142,22 +156,31 @@ describe("Native GFM bare autolinks", () => {
     const url = "https://attribute.example/p*literal*";
     await setText(`A <span title="${url}">text</span>.`);
     const syntax = await snapshot();
-    expect(syntax.hasError).toBe(false);
-    expect(syntax.bare).toEqual([]);
-    expect(syntax.atoms.some(({ type }) => type === "html_tag")).toBe(true);
+    assert.equal(syntax.hasError, false);
+    assert.deepEqual(syntax.bare, []);
+    assert.equal(
+      syntax.atoms.some(({ type }) => type === "html_tag"),
+      true,
+    );
     const scopes = await scopesAt(rangeFor(url).start);
-    expect(scopes.some((scope) => scope.startsWith("string.quoted."))).toBe(true);
-    expect(scopes).not.toContain("markup.underline.link.gfm");
-    expect(scopes).not.toContain("markup.italic.gfm");
+    assert.equal(
+      scopes.some((scope) => scope.startsWith("string.quoted.")),
+      true,
+    );
+    assert.ok(!scopes.includes("markup.underline.link.gfm"));
+    assert.ok(!scopes.includes("markup.italic.gfm"));
   });
 
   it("retains authored destinations rather than creating nested bare-link owners", async () => {
     const destination = "https://target.example/path*";
     await setText(`[guide](${destination})`);
     const syntax = await snapshot();
-    expect(syntax.hasError).toBe(false);
-    expect(syntax.bare).toEqual([]);
-    expect(syntax.atoms.some(({ type }) => type === "inline_link")).toBe(true);
+    assert.equal(syntax.hasError, false);
+    assert.deepEqual(syntax.bare, []);
+    assert.equal(
+      syntax.atoms.some(({ type }) => type === "inline_link"),
+      true,
+    );
     await expectLink(destination);
   });
 
@@ -170,7 +193,7 @@ describe("Native GFM bare autolinks", () => {
     buffer.clearUndoStack();
     const next = "local+tag@example.com.";
     buffer.setTextInRange(buffer.getRange(), next);
-    expect(await editor.whenGrammarSettled()).toBe(true);
+    assert.equal(await editor.whenGrammarSettled(), true);
     await expectNativeLink("bare_email_autolink", "local+tag@example.com");
     const after = await snapshot();
 
@@ -178,20 +201,20 @@ describe("Native GFM bare autolinks", () => {
     try {
       fresh.setGrammar(editor.getGrammar());
       fresh.setText(next);
-      expect(await fresh.whenGrammarSettled()).toBe(true);
-      expect(after).toEqual(await snapshot(fresh));
+      assert.equal(await fresh.whenGrammarSettled(), true);
+      assert.deepEqual(after, await snapshot(fresh));
     } finally {
       fresh.destroy();
     }
 
     editor.undo();
-    expect(await editor.whenGrammarSettled()).toBe(true);
-    expect(editor.getText()).toBe(initial);
-    expect(await snapshot()).toEqual(before);
+    assert.equal(await editor.whenGrammarSettled(), true);
+    assert.equal(editor.getText(), initial);
+    assert.deepEqual(await snapshot(), before);
     await expectNativeLink("bare_uri_autolink", "www.example.com/path");
     editor.redo();
-    expect(await editor.whenGrammarSettled()).toBe(true);
-    expect(await snapshot()).toEqual(after);
+    assert.equal(await editor.whenGrammarSettled(), true);
+    assert.deepEqual(await snapshot(), after);
     await expectNativeLink("bare_email_autolink", "local+tag@example.com");
   });
 });

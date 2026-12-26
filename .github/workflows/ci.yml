@@ -32,13 +32,11 @@ jobs:
         run: npm run format:check
 
   integration:
-    # Run the Jasmine spec suite inside a real Lumine build; the specs exercise
+    # Run Node integration tests inside a real Lumine build; the specs exercise
     # the editor runtime (text editors, modal panels, and command dispatch).
     name: Lumine integration specs
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    env:
-      LUMINE_JASMINE_REPORTER: list
     steps:
       - uses: actions/checkout@v7
         with:
@@ -76,13 +74,13 @@ jobs:
       - name: Rebuild native modules for Electron
         working-directory: lumine
         run: npm run build
-      - name: Run the Jasmine spec suite
+      - name: Run Node integration tests
         working-directory: lumine
         timeout-minutes: 20
-        run: xvfb-run --auto-servernum npm start -- --test ../language-gfm/spec
-      - name: Run the Jasmine spec suite with worker syntax
+        run: xvfb-run --auto-servernum node script/test-renderer.js ../language-gfm/test/integration
+      - name: Run Node integration tests with worker syntax
         working-directory: lumine
         timeout-minutes: 20
         env:
           LUMINE_SYNTAX_EXECUTION: worker
-        run: xvfb-run --auto-servernum npm start -- --test ../language-gfm/spec
+        run: xvfb-run --auto-servernum node script/test-renderer.js ../language-gfm/test/integration
